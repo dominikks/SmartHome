@@ -87,8 +87,8 @@
 
 //---------------------------------------------------------
 // Schwellwerte für Batteriespannungsmessung
-#define BAT_VOLT_LOW        21  // 2.1V
-#define BAT_VOLT_CRITICAL   19  // 1.9V
+#define BAT_VOLT_LOW        10  // 1.0V
+#define BAT_VOLT_CRITICAL   1  // 0.1V
 
 
 #endif

@@ -28,9 +28,8 @@ public:
     void init(uint8_t inputPin, uint8_t powerPin)
     {
         _pin = inputPin;
-        pinMode(_pin, INPUT);
-	
         _power = powerPin;
+        
 	pinMode(_power, OUTPUT);
 	digitalWrite(_power, HIGH);
     }
@@ -38,7 +37,14 @@ public:
     uint16_t pinState() { 
     	digitalWrite(_power, LOW);
     	delay(10);
-    	uint16_t value = analogRead(_pin); 
+    	
+    	int value = 0;
+    	for (int i = 0; i < 8; i++) {
+    	    value += analogRead(_pin);
+    	    delay(10);
+    	}
+    	value /= 8;
+    	
     	digitalWrite(_power, HIGH);
     	return value;
     }
