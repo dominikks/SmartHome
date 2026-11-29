@@ -2,6 +2,14 @@
 
 A 100% top-mounted, through-hole, hand-solderable **`96 mm × 46 mm`** adapter PCB designed in **tscircuit** that connects a **Waveshare HUB75 / HUB75E RGB LED matrix panel** (sized to sit comfortably inside the rear frame of a `P2.5-64×32` `160 × 80 mm` panel) to a budget **44-pin ESP32-S3-DevKitC-1** using the panel's included **16-pin HUB75 ribbon cable**, provides a **single 5V/3A USB-C power input**, and breaks out an I2C header on the left edge for a **BME680 / BME280** temperature/humidity/pressure breakout board.
 
+## Preview
+
+| PCB Layout (`96 × 46 mm`) | 3D Render |
+| --- | --- |
+| ![PCB Layout](./docs/pcb.png) | ![3D Render](./docs/3d.png) |
+
+![Schematic](./docs/schematic.png)
+
 ## Key Features
 
 - **Shrouded HUB75 Male Box Header (`J_HUB75`)**: Top-mounted `2×8` (2.54 mm) shrouded male IDC header (`DC3-2.54-16PAS`, JLCPCB/LCSC `C2977594`) plugs straight into the panel's included 16-pin HUB75 ribbon cable — zero mechanical sensitivity to panel batch differences or center `VH4` plug height.
