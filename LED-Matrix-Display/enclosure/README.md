@@ -2,6 +2,16 @@
 
 Parametric 15° angled triangular desk enclosure for a **Seengreat RGB Matrix P3.0 64×32** display driven by a **Seengreat RGB Matrix Adapter Board (E)** and an **ESP32-S3-DevKitC-1**.
 
+## Previews
+
+| Full Assembly | Main Body (`enclosure_body.stl`) |
+| --- | --- |
+| ![Full Assembly](./images/assembly_preview.png) | ![Enclosure Body](./images/body_preview.png) |
+
+| Rear Lid (`rear_lid.stl`) | Fit-Test Plate (`fit_test_plate.stl`) |
+| --- | --- |
+| ![Rear Lid](./images/lid_preview.png) | ![Fit-Test Plate](./images/fit_test_preview.png) |
+
 ## Hardware
 
 | Component | Model | Key Dimensions |
