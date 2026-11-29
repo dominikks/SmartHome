@@ -1,0 +1,50 @@
+# LED Matrix Triangular Desk Enclosure (AgentCAD / build123d)
+
+Parametric 15° angled triangular desk enclosure for a **Seengreat RGB Matrix P3.0 64×32** display driven by a **Seengreat RGB Matrix Adapter Board (E)** and an **ESP32-S3-DevKitC-1**.
+
+## Hardware
+
+| Component | Model | Key Dimensions |
+| --- | --- | --- |
+| LED Matrix Panel | Seengreat RGB Matrix P3.0 64×32 (`P3-6432-2121-16S-D1.0`) | `192 × 96 × 15 mm`, 6 rear brass inserts |
+| Adapter Board | Seengreat RGB Matrix Adapter Board (E) Rev 2.2 | `70 × 60 mm`, 4× M2.5 mounting holes |
+| Microcontroller | 44-pin `ESP32-S3-DevKitC-1` (dual USB-C) | Plugs directly into Adapter Board (E) |
+
+> **Compatibility note**: Seengreat's Adapter Board (E) supports **44-pin `ESP32-S3-DevKitC-1`** and **38-pin `ESP32-DevKitC V4`**. Standard 30-pin NodeMCU / DOIT DevKit V1 boards are **not** pin-compatible.
+
+## Enclosure Features
+
+- **Flush rear mount (no front bezel)**: Mates cleanly to the `192 × 96 mm` back of the LED panel at a **15° backward tilt** for desk viewing, with 3 support-free connector clearance windows (HUB75 IN, VH4 power, HUB75 OUT).
+- **Slotted panel mounting holes**: All 6 rear brass-insert positions are slotted (`±1.5 mm` horizontally) to absorb minor batch-to-batch variations, and a quick 2 mm **`fit_test_plate.stl`** is included so you can verify exact alignment when your panel arrives.
+- **Exposed, labeled USB-C ports**: Both the adapter board's **5V power USB-C** (`5V PWR`) and the ESP32-S3's **flashing/serial USB-C** (`ESP FLASH`) exit horizontally out the rear with debossed labels and pointer triangles.
+- **2-piece, 100% support-free FDM printing**:
+  - `enclosure_body.stl` prints upright on its flat desk base (`Z = 0`).
+  - `rear_lid.stl` prints flat on its outer face (`Z = 0`) and mounts flush into the sloped back with 4× M3 countersunk screws, giving full straight screwdriver access to all 6 panel screws during assembly.
+
+## Fasteners
+
+- **LED panel → enclosure**: 6× M3×8–10 mm pan/socket screws *(verify thread size on your batch with `fit_test_plate.stl`; set `PANEL_SCREW_DIA = 4.4` in `enclosure.py` if your batch uses M4)*
+- **Adapter Board (E) → standoffs**: 4× M2.5×6 mm screws (self-tapping into `Ø2.2 mm` pilot bores, or set `PCB_STANDOFF_ID = 3.5` for M2.5 heat-set inserts)
+- **Rear lid → enclosure**: 4× M3×8 mm countersunk (flat-head) screws (self-tapping into `Ø2.7 mm` pilot bores, or set `LID_BOSS_ID = 4.0` for M3 heat-set inserts)
+
+## Regenerating CAD / STLs with AgentCAD
+
+All dimensions are parametric constants at the top of [`enclosure.py`](./enclosure.py).
+
+```bash
+# Requires Python 3.10–3.12 with agentcad installed (pip install agentcad)
+agentcad init --name led-matrix-enclosure
+
+# 1. Full colored assembly (with reference LED panel & PCB/ESP32)
+ENCLOSURE_PART=assembly agentcad run enclosure.py --label assembly --no-daemon
+
+# 2. Export printable parts
+ENCLOSURE_PART=body     agentcad run enclosure.py --label body     --no-daemon --no-view
+ENCLOSURE_PART=lid      agentcad run enclosure.py --label lid      --no-daemon --no-view
+ENCLOSURE_PART=fit_test agentcad run enclosure.py --label fit_test --no-daemon --no-view
+
+# Convert any version's output.step to STL / GLB
+agentcad export <version_dir>/output.step --format stl
+```
+
+Ready-to-slice STLs for the current parameters are saved under `exports/`.

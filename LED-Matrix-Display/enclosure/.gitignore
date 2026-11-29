@@ -1,0 +1,8 @@
+# AgentCAD generated version history, manifest & local cache
+agentcad.json
+v[0-9]*_*/
+.agentcad/
+.claude/
+AGENTS.md
+__pycache__/
+*.pyc
