@@ -26,6 +26,8 @@ constexpr const char *OTA_PASSWORD = "";
 constexpr uint16_t PANEL_RES_X = 64;
 constexpr uint16_t PANEL_RES_Y = 32;
 constexpr uint16_t PANEL_CHAIN = 1;
+// Driver chip (matches Seengreat's official ESP32-S3 demo; use HUB75_I2S_CFG::SHIFTREG if your panel uses plain shift registers)
+#define PANEL_DRIVER HUB75_I2S_CFG::FM6126A
 constexpr uint8_t DEFAULT_BRIGHTNESS = 80;       // 0..255 (60..120 works well indoors)
 constexpr uint32_t STALE_TIMEOUT_MS = 300000UL;  // 5 min before showing stale-data indicator
 

@@ -221,9 +221,8 @@ static void setupDisplay() {
       PIN_LAT, PIN_OE, PIN_CLK,
   };
 
-  HUB75_I2S_CFG mxconfig(PANEL_RES_X, PANEL_RES_Y, PANEL_CHAIN, pins);
+  HUB75_I2S_CFG mxconfig(PANEL_RES_X, PANEL_RES_Y, PANEL_CHAIN, pins, PANEL_DRIVER);
   mxconfig.double_buff = true;
-  mxconfig.clkphase = false;
   mxconfig.i2sspeed = HUB75_I2S_CFG::HZ_10M;
 
   dmaDisplay = new MatrixPanel_I2S_DMA(mxconfig);
@@ -322,8 +321,10 @@ static void setupOta() {
         }
       })
       .onError([](ota_error_t error) {
-        Serial.printf("OTA error [%u]\n", error);
+        Serial.printf("OTA error [%u], restarting to restore display...\n", error);
         otaInProgress = false;
+        delay(200);
+        ESP.restart();
       });
 
   ArduinoOTA.begin();
