@@ -1,0 +1,8 @@
+# Local secrets & user configuration
+include/user_config.h
+
+# PlatformIO build & IDE cache
+.pio/
+.vscode/
+*.bin
+*.elf
