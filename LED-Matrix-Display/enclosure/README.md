@@ -31,11 +31,31 @@ Parametric 15° angled triangular desk enclosure for a **Seengreat RGB Matrix P3
   - `enclosure_body.stl` prints upright on its flat desk base (`Z = 0`).
   - `rear_lid.stl` prints flat on its outer face (`Z = 0`) and mounts flush into the sloped back with 4× M3 countersunk screws, giving full straight screwdriver access to all 6 panel screws during assembly.
 
-## Fasteners
+## Printing & Slicing
 
-- **LED panel → enclosure**: 6× M3×8–10 mm pan/socket screws *(verify thread size on your batch with `fit_test_plate.stl`; set `PANEL_SCREW_DIA = 4.4` in `enclosure.py` if your batch uses M4)*
-- **Adapter Board (E) → standoffs**: 4× M2.5×6 mm screws (self-tapping into `Ø2.2 mm` pilot bores, or set `PCB_STANDOFF_ID = 3.5` for M2.5 heat-set inserts)
-- **Rear lid → enclosure**: 4× M3×8 mm countersunk (flat-head) screws (self-tapping into `Ø2.7 mm` pilot bores, or set `LID_BOSS_ID = 4.0` for M3 heat-set inserts)
+All exported files live in [`exports/`](./exports/):
+
+| File | Slice for final print? | Print orientation & notes |
+| --- | --- | --- |
+| `exports/enclosure_body.stl` *(or `.step`)* | **Yes** | Prints upright on its flat desk base (`Z = 0`), **no supports** |
+| `exports/rear_lid.stl` *(or `.step`)* | **Yes** | Prints flat outer-face down (`Z = 0`), **no supports** |
+| `exports/fit_test_plate.stl` *(or `.step`)* | Optional | Quick 2 mm flat template (~15 min) to test rear LED panel hole alignment first |
+| `exports/assembly_reference.step` / `.glb` | **No** | Combined 4-part visualization only (includes mock LED screen & PCB) |
+
+*(Modern slicers such as Bambu Studio, OrcaSlicer, and PrusaSlicer can also import `enclosure_body.step` and `rear_lid.step` directly instead of `.stl` for exact curved edges.)*
+
+### Recommended Slicer Settings
+- **Material**: PLA or PETG
+- **Layer height**: `0.2 mm` (`0.4 mm` nozzle)
+- **Walls / perimeters**: `3` (keeps the self-tapping screw pilot holes and debossed rear labels sturdy)
+- **Infill**: `15–20%`
+- **Supports**: **Off**
+
+## Fasteners & Assembly
+
+- **LED panel → enclosure**: 6× `M3×6–8 mm` pan/socket screws driven from inside the open back straight into the panel's 6 built-in rear brass inserts *(keep length ≤ 8 mm so screws don't bottom out against the LED PCB behind the 3 mm wall; if your panel batch uses M4, set `PANEL_SCREW_DIA = 4.4` in `enclosure.py`)*
+- **Adapter Board (E) → standoffs**: 4× `M2.5×6 mm` screws (self-tapping into `Ø2.2 mm` pilot bores, or set `PCB_STANDOFF_ID = 3.5` for M2.5 heat-set inserts)
+- **Rear lid → enclosure**: 4× `M3×8 mm` countersunk (flat-head) screws (self-tapping into `Ø2.7 mm` pilot bores, or set `LID_BOSS_ID = 4.0` for M3 heat-set inserts)
 
 ## Regenerating CAD / STLs with AgentCAD
 
@@ -57,4 +77,3 @@ ENCLOSURE_PART=fit_test agentcad run enclosure.py --label fit_test --no-daemon -
 agentcad export <version_dir>/output.step --format stl
 ```
 
-Ready-to-slice STLs for the current parameters are saved under `exports/`.
