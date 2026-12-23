@@ -72,16 +72,24 @@ TOP_FLAT = 8.0                  # Flat top crest depth behind panel top edge
 BASE_DEPTH = 98.0               # Total desk footprint depth (Y: 0..BASE_DEPTH)
 REAR_VERT_H = 34.0              # Height of lower vertical rear port panel
 
-# LED panel mounting & alignment margins:
+# LED panel mounting, alignment & front connector cutout margins:
 PANEL_BODY_SCREW_MARGIN = 1.0   # +1.0 mm over M3 shank -> 4.0 mm slot height (+/-0.5 mm vertical play)
 PANEL_FIT_TEST_SCREW_MARGIN = 0.6  # Snugger 3.6 mm round gauge hole on fit-test plate
 PANEL_SLOT_EXTRA_X = 3.0        # Extra horizontal slot length on body (+/-2.0 mm horizontal play)
 PANEL_STUB_MARGIN = 2.2         # +2.2 mm over 2.4 mm stub -> 4.6 mm hole (+/-1.1 mm radial play)
+FRONT_WINDOW_EDGE_MARGIN = 6.0  # Distance from corner/stub column (+/-87 mm) -> +/-81 mm (+5 mm/side wider)
+FRONT_WINDOW_V_BOT = 23.0       # Bottom edge of front cutout (3 mm above corner slots, 10.5 mm above inner slot)
+FRONT_WINDOW_V_TOP = 73.0       # Top edge of front cutout (3 mm below corner slots, 10.5 mm below inner slot)
+FRONT_WINDOW_CORNER_R = 3.0     # Corner fillet radius of single rectangular front opening
+PANEL_SCREWDRIVER_SHAFT_DIA = 7.0  # Screwdriver shaft diameter for straight 15-deg bottom panel screw access
+FLOOR_SLOT_WIDTH = 8.4          # Width of hidden bottom-base screwdriver slots (leaves 1.8 mm inside side wall)
+FLOOR_SLOT_EXTRA_Y = 4.0        # Extra length (+2 mm each end) beyond exact 15-deg shaft piercing span
 
 # Internal PCB standoff & port cutout margins:
 PCB_STANDOFF_H = 5.0            # Height above inner floor (PCB bottom at Z = WALL + 5.0)
 PCB_STANDOFF_OD = 7.0           # Sturdy outer diameter of M2.5 floor standoffs
 PCB_STANDOFF_ID = M25_PILOT_DIA
+PCB_SCREWDRIVER_HOLE_DIA = 8.0  # Vertical screwdriver & screw drop-in hole above the 2 rear PCB standoffs
 PCB_REAR_CLEARANCE = 0.7        # Extra safety gap behind DC barrel jack overhang -> 2.5 mm rear gap
 PWR_USB_MARGIN_X = 3.5          # Extra cutout width beyond USB-C cable boot (+/-1.75 mm)
 PWR_USB_MARGIN_Z = 2.5          # Extra cutout height beyond USB-C cable boot (+/-1.25 mm)
@@ -139,6 +147,10 @@ PANEL_STUBS = [
 PANEL_BODY_HOLE_DIA = M3_SHANK_DIA + PANEL_BODY_SCREW_MARGIN         # 4.0 mm
 PANEL_FIT_TEST_HOLE_DIA = M3_SHANK_DIA + PANEL_FIT_TEST_SCREW_MARGIN # 3.6 mm
 PANEL_STUB_HOLE_DIA = PANEL_STUB_DIA + PANEL_STUB_MARGIN             # 4.6 mm
+
+FRONT_WINDOW_W = 2.0 * (PANEL_CORNER_X - FRONT_WINDOW_EDGE_MARGIN)   # 162.0 mm (+/-81.0 mm)
+FRONT_WINDOW_H = FRONT_WINDOW_V_TOP - FRONT_WINDOW_V_BOT             # 50.0 mm
+FRONT_WINDOW_V_CENTER = (FRONT_WINDOW_V_BOT + FRONT_WINDOW_V_TOP) / 2.0  # 48.0 mm
 
 # Outer profile vertices in Y-Z plane (Y=0 at panel back-bottom, Z=0 on desk)
 P0 = (0.0, 0.0)
@@ -225,20 +237,6 @@ def lid_cutout_dims():
     return w, h, v_off, screws
 
 
-def _chamfered_window_pts(cx, v_bot, v_top, w, roof_h):
-    """6-point support-free window polygon with 45-degree chamfered top roof."""
-    hw = w / 2.0
-    roof_h = min(roof_h, hw * 0.85, (v_top - v_bot) * 0.45)
-    return [
-        (cx - hw, v_bot),
-        (cx + hw, v_bot),
-        (cx + hw, v_top - roof_h),
-        (cx + hw - roof_h, v_top),
-        (cx - hw + roof_h, v_top),
-        (cx - hw, v_top - roof_h),
-    ]
-
-
 # ---------------------------------------------------------------------------
 # Part Builders
 # ---------------------------------------------------------------------------
@@ -322,14 +320,10 @@ def build_enclosure_body():
                     Circle(radius=LID_BOSS_ID / 2.0)
         extrude(amount=-(LID_SHELF_DEPTH + 1.0), mode=Mode.SUBTRACT)
 
-        # 6. Front Panel-Mating Connector Windows (symmetric, support-free 45-deg roofs)
+        # 6. Single Wide Rectangular Front Connector & Assembly Cutout (HUB75 IN, VH4, HUB75 OUT)
         with BuildSketch(front_pl):
-            # Left window (HUB75 Output / routing)
-            Polygon(*_chamfered_window_pts(-58.0, 26.0, 70.0, 36.0, 12.0), align=None)
-            # Center window (VH4 Power + center routing)
-            Polygon(*_chamfered_window_pts(0.0, 26.0, 70.0, 54.0, 16.0), align=None)
-            # Right window (HUB75 Input - aligned with adapter board HUB75!)
-            Polygon(*_chamfered_window_pts(+58.0, 26.0, 70.0, 36.0, 12.0), align=None)
+            with Locations((0.0, FRONT_WINDOW_V_CENTER)):
+                RectangleRounded(FRONT_WINDOW_W, FRONT_WINDOW_H, radius=FRONT_WINDOW_CORNER_R)
         extrude(amount=-(FRONT_WALL + 4.0), mode=Mode.SUBTRACT)
 
         # 7. Front Panel Mounting Holes (6 rear brass inserts, slotted +/-2.0 mm in X, +/-0.5 mm in Y)
@@ -366,6 +360,44 @@ def build_enclosure_body():
                 with Locations((x, y)):
                     Circle(radius=PCB_STANDOFF_ID / 2.0)
         extrude(amount=-(PCB_STANDOFF_H + 1.5), mode=Mode.SUBTRACT)
+
+        # 8b. Vertical Screwdriver Access Holes through bottom lid shelf above the 2 rear PCB standoffs
+        #     (hidden completely under rear_lid.stl when closed!)
+        rear_pcb_holes = [
+            (PCB_X_CENTER - hx, PCB_Y_CENTER + hy),
+            (PCB_X_CENTER + hx, PCB_Y_CENTER + hy),
+        ]
+        with BuildSketch(Plane.XY.offset(PCB_Z_TOP + 8.0)):
+            for x, y in rear_pcb_holes:
+                with Locations((x, y)):
+                    Circle(radius=PCB_SCREWDRIVER_HOLE_DIA / 2.0)
+        extrude(amount=45.0, mode=Mode.SUBTRACT)
+
+        # 8c. Hidden Bottom-Base Screwdriver Slots for the 3 bottom LED panel screws
+        #     Derived from the 15-deg screw axis so a straight Ø7 mm shaft reaches every bottom screw!
+        bottom_panel_holes = [
+            (-PANEL_CORNER_X, PANEL_CORNER_V_BOT),
+            (+PANEL_CORNER_X, PANEL_CORNER_V_BOT),
+            PANEL_CENTER_BOT,
+        ]
+        dz_half = (PANEL_SCREWDRIVER_SHAFT_DIA / 2.0) / cos(TILT_RAD)
+        y_floor_min = front_inner_y(WALL) + 3.0
+        y_floor_max = BASE_DEPTH - WALL - 3.0
+        with BuildSketch(Plane.XY):
+            for u, v in bottom_panel_holes:
+                y0 = v * sin(TILT_RAD) + FRONT_WALL * cos(TILT_RAD)
+                z0 = v * cos(TILT_RAD) - FRONT_WALL * sin(TILT_RAD)
+                y_enter = y0 + ((z0 - WALL - dz_half) / sin(TILT_RAD)) * cos(TILT_RAD) - FLOOR_SLOT_EXTRA_Y / 2.0
+                y_exit = y0 + ((z0 + dz_half) / sin(TILT_RAD)) * cos(TILT_RAD) + FLOOR_SLOT_EXTRA_Y / 2.0
+                y_start = max(y_floor_min, y_enter)
+                y_end = min(y_floor_max, y_exit)
+                with Locations((u, (y_start + y_end) / 2.0)):
+                    RectangleRounded(
+                        FLOOR_SLOT_WIDTH,
+                        y_end - y_start,
+                        radius=FLOOR_SLOT_WIDTH / 2.0 - 0.1,
+                    )
+        extrude(amount=WALL + 1.0, mode=Mode.SUBTRACT)
 
         # 9. Rear Vertical Wall USB-C Cutouts (5V Power + ESP32-S3 Flash/Data)
         with BuildSketch(rear_pl):
@@ -474,21 +506,13 @@ def build_fit_test_plate():
     with BuildPart() as tpl:
         with BuildSketch(Plane.XY):
             Rectangle(PANEL_W, PANEL_H)
-            Polygon(
-                *_chamfered_window_pts(-58.0, 26.0 - PANEL_H / 2.0, 70.0 - PANEL_H / 2.0, 36.0, 12.0),
-                align=None,
-                mode=Mode.SUBTRACT,
-            )
-            Polygon(
-                *_chamfered_window_pts(0.0, 26.0 - PANEL_H / 2.0, 70.0 - PANEL_H / 2.0, 54.0, 16.0),
-                align=None,
-                mode=Mode.SUBTRACT,
-            )
-            Polygon(
-                *_chamfered_window_pts(+58.0, 26.0 - PANEL_H / 2.0, 70.0 - PANEL_H / 2.0, 36.0, 12.0),
-                align=None,
-                mode=Mode.SUBTRACT,
-            )
+            with Locations((0.0, FRONT_WINDOW_V_CENTER - PANEL_H / 2.0)):
+                RectangleRounded(
+                    FRONT_WINDOW_W,
+                    FRONT_WINDOW_H,
+                    radius=FRONT_WINDOW_CORNER_R,
+                    mode=Mode.SUBTRACT,
+                )
             for u, v in PANEL_HOLES:
                 with Locations((u, v - PANEL_H / 2.0)):
                     Circle(radius=PANEL_FIT_TEST_HOLE_DIA / 2.0, mode=Mode.SUBTRACT)
