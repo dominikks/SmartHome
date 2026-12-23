@@ -16,24 +16,110 @@ import os
 from math import cos, radians, sin, sqrt
 
 # ---------------------------------------------------------------------------
-# 1. LED Matrix Panel (Seengreat RGB Matrix P3.0 64x32, P3-6432-2121-16S-D1.0)
+# 1. Measured Hardware Dimensions (raw caliper / spec values — edit here first)
 # ---------------------------------------------------------------------------
-PANEL_W = 192.0        # Width along X
-PANEL_H = 96.0         # Height along 15-deg tilted front face
-PANEL_D = 15.0         # Thickness of LED matrix module (for reference mockup)
-TILT_DEG = 15.0        # Backward tilt angle from vertical (degrees)
+# LED Matrix Panel: Seengreat RGB Matrix P3.0 64x32 (H P3-2605-6124C-16S)
+PANEL_W = 192.0                 # Outer width along X (spec)
+PANEL_H = 96.0                  # Outer height along tilted face (spec)
+PANEL_D = 15.0                  # Module thickness (for reference assembly mockup)
+
+# Rear M3 brass insert distances measured from panel outer edges:
+PANEL_CORNER_EDGE_X = 9.0       # Corner insert center from short edge (verified on fit test)
+PANEL_CORNER_EDGE_Y = 18.0      # Corner insert center from top/bottom edge (verified on fit test)
+PANEL_CENTER_SHORT_EDGE_X = 83.5  # Staggered center insert from nearer short edge (measured)
+PANEL_CENTER_LONG_EDGE_Y = 10.5   # Staggered center insert from top/bottom edge (measured)
+
+# Molded plastic alignment stubs on the two short sides (180-deg symmetric, measured):
+PANEL_STUB_DIA = 2.4            # Pin outer diameter (measured)
+PANEL_STUB_NEAR_EDGE_Y = 31.5   # Nearest top/bottom panel edge to near edge of stub (measured)
+
+# Seengreat RGB Matrix Adapter Board (E) Rev 2.2:
+PCB_W = 60.0                    # Short side along X (spec)
+PCB_L = 70.0                    # Long side along Y (spec; USB-C / DC-044 on +Y edge)
+PCB_T = 1.6                     # PCB thickness (spec)
+PCB_HOLE_PITCH_X = 53.0         # Center-to-center M2.5 hole pitch across 60 mm side (measured)
+PCB_HOLE_PITCH_Y = 62.0         # Center-to-center M2.5 hole pitch across 70 mm side (measured)
+PCB_DC_JACK_OVERHANG = 1.8      # Max protrusion of DC barrel jack past +Y PCB edge (measured < 2 mm)
+PCB_USB_FROM_HEADER_EDGE = 20.5 # Adapter USB-C center from header-side (-X) PCB edge (Rev 2.2)
+PCB_USB_HEIGHT_ABOVE_PCB = 1.6  # Adapter USB-C port center above top PCB surface
+
+# ESP32-S3-DevKitC-1 plugged into Adapter Board (E) Rev 2.2:
+ESP_CENTER_FROM_HEADER_EDGE = 24.2  # ESP32-S3 centerline from adapter -X edge (Rev 2.2 silkscreen)
+ESP_USB_HEIGHT_ABOVE_PCB = 14.5     # ESP32-S3 USB-C port center above top of adapter PCB (measured)
+ESP_DUAL_USB_PITCH = 13.0           # Center-to-center spacing between the two S3 USB-C ports
+
+# ---------------------------------------------------------------------------
+# 2. Standard Fastener & Connector Constants
+# ---------------------------------------------------------------------------
+M3_SHANK_DIA = 3.0              # M3 thread nominal diameter
+M3_CSK_HEAD_DIA = 6.0           # ISO 10642 / DIN 7991 M3 countersunk head diameter
+M3_PILOT_DIA = 2.7              # Self-tapping pilot bore in PLA/PETG (use 4.0 for heat-set insert)
+
+M25_SHANK_DIA = 2.5             # M2.5 thread nominal diameter
+M25_PILOT_DIA = 2.2             # Self-tapping pilot bore in PLA/PETG (use 3.5 for heat-set insert)
+
+USBC_BOOT_W = 12.5              # Typical USB-C cable overmold width (generous)
+USBC_BOOT_H = 7.5               # Typical USB-C cable overmold height (generous)
+
+# ---------------------------------------------------------------------------
+# 3. Enclosure Design & Clearance Margins (tune tolerances here)
+# ---------------------------------------------------------------------------
+# Shell profile (triangular desk wedge, flush to panel back)
+TILT_DEG = 15.0                 # Backward tilt angle from vertical (degrees)
+WALL = 3.0                      # Side, floor, ceiling, and rear wall thickness
+FRONT_WALL = 3.0                # Front panel-mating plate thickness
+TOP_FLAT = 8.0                  # Flat top crest depth behind panel top edge
+BASE_DEPTH = 98.0               # Total desk footprint depth (Y: 0..BASE_DEPTH)
+REAR_VERT_H = 34.0              # Height of lower vertical rear port panel
+
+# LED panel mounting & alignment margins:
+PANEL_BODY_SCREW_MARGIN = 1.0   # +1.0 mm over M3 shank -> 4.0 mm slot height (+/-0.5 mm vertical play)
+PANEL_FIT_TEST_SCREW_MARGIN = 0.6  # Snugger 3.6 mm round gauge hole on fit-test plate
+PANEL_SLOT_EXTRA_X = 3.0        # Extra horizontal slot length on body (+/-2.0 mm horizontal play)
+PANEL_STUB_MARGIN = 2.2         # +2.2 mm over 2.4 mm stub -> 4.6 mm hole (+/-1.1 mm radial play)
+
+# Internal PCB standoff & port cutout margins:
+PCB_STANDOFF_H = 5.0            # Height above inner floor (PCB bottom at Z = WALL + 5.0)
+PCB_STANDOFF_OD = 7.0           # Sturdy outer diameter of M2.5 floor standoffs
+PCB_STANDOFF_ID = M25_PILOT_DIA
+PCB_REAR_CLEARANCE = 0.7        # Extra safety gap behind DC barrel jack overhang -> 2.5 mm rear gap
+PWR_USB_MARGIN_X = 3.5          # Extra cutout width beyond USB-C cable boot (+/-1.75 mm)
+PWR_USB_MARGIN_Z = 2.5          # Extra cutout height beyond USB-C cable boot (+/-1.25 mm)
+ESP_USB_MARGIN_X = 6.5          # Extra cutout width beyond dual USB-C boots (+/-3.25 mm)
+ESP_USB_MARGIN_Z = 3.0          # Extra cutout height beyond USB-C cable boot (+/-1.5 mm)
+
+# Rear port labels (debossed into outer vertical rear wall)
+LABEL_DEPTH = 0.8
+LABEL_FONT_SIZE = 5.6
+
+# Removable sloped rear lid
+LID_T = 3.0                     # Lid plate thickness
+LID_CLEARANCE = 0.40            # Perimeter clearance per side around flush recessed lid
+LID_MARGIN_X = 4.0              # Side wall rim outside lid
+LID_MARGIN_TOP = 3.5            # Top rim above lid along slope
+LID_MARGIN_BOT = 3.5            # Bottom rim below lid along slope
+LID_SHELF_U = 4.5               # Left/right lid support ledge width
+LID_SHELF_V = 8.0               # Top/bottom lid support ledge width (houses M3 screws)
+LID_SHELF_DEPTH = 5.0           # Solid backing thickness behind flush lid recess
+LID_SCREW_MARGIN = 0.6          # +0.6 mm over M3 shank -> 3.6 mm clearance hole in lid
+LID_CSK_MARGIN = 0.4            # +0.4 mm over M3 csk head -> 6.4 mm countersink diameter
+LID_BOSS_ID = M3_PILOT_DIA
+LID_SCREW_X = 72.0              # Horizontal screw position (15 mm clear of panel +/-87 mm holes)
+
+# ---------------------------------------------------------------------------
+# 4. Derived Geometry & Coordinates (computed automatically from Sections 1-3)
+# ---------------------------------------------------------------------------
 TILT_RAD = radians(TILT_DEG)
 
-# Rear brass insert coordinates measured from Seengreat's orthographic rear photo.
-# Coordinates are (u, v) on the panel's back face:
-#   u: distance from panel CENTER along +X (front-view right; -96..+96)
+# Panel rear coordinates (u, v):
+#   u: distance from panel CENTER along +X (front-view right / back-view left; -96..+96)
 #   v: distance from panel BOTTOM edge upward along the tilted face (0..96)
-# Edit these if your physical panel batch differs slightly!
-PANEL_CORNER_X = 87.0      # 192/2 - 9.0 mm inset from left/right edges (174 mm pitch)
-PANEL_CORNER_V_BOT = 18.0
-PANEL_CORNER_V_TOP = 78.0  # 96 - 18 mm (60 mm vertical pitch)
-PANEL_CENTER_BOT = (+12.0, 13.0)  # Staggered bottom-center insert
-PANEL_CENTER_TOP = (-12.0, 86.0)  # Staggered top-center insert
+PANEL_CORNER_X = PANEL_W / 2.0 - PANEL_CORNER_EDGE_X             # 87.0 mm
+PANEL_CORNER_V_BOT = PANEL_CORNER_EDGE_Y                         # 18.0 mm
+PANEL_CORNER_V_TOP = PANEL_H - PANEL_CORNER_EDGE_Y               # 78.0 mm
+PANEL_CENTER_OFFSET_X = PANEL_W / 2.0 - PANEL_CENTER_SHORT_EDGE_X  # 12.5 mm
+PANEL_CENTER_BOT = (+PANEL_CENTER_OFFSET_X, PANEL_CENTER_LONG_EDGE_Y)
+PANEL_CENTER_TOP = (-PANEL_CENTER_OFFSET_X, PANEL_H - PANEL_CENTER_LONG_EDGE_Y)
 
 PANEL_HOLES = [
     (-PANEL_CORNER_X, PANEL_CORNER_V_BOT),
@@ -44,20 +130,17 @@ PANEL_HOLES = [
     PANEL_CENTER_TOP,
 ]
 
-# Screw clearance for LED panel rear brass inserts (M3 default; set 4.4 for M4)
-PANEL_SCREW_DIA = 3.5      # Clearance diameter for M3 screws
-PANEL_SLOT_EXTRA = 3.0     # Horizontal slot elongation (+/-1.5 mm) for batch tolerance
+PANEL_STUB_CENTER_V = PANEL_STUB_NEAR_EDGE_Y + PANEL_STUB_DIA / 2.0  # 32.7 mm
+PANEL_STUBS = [
+    (+PANEL_CORNER_X, PANEL_H - PANEL_STUB_CENTER_V),  # HUB75 IN side (near top)
+    (-PANEL_CORNER_X, PANEL_STUB_CENTER_V),            # HUB75 OUT side (near bottom)
+]
 
-# ---------------------------------------------------------------------------
-# 2. Enclosure Shell Profile (Triangular Wedge, Flush to Panel Back)
-# ---------------------------------------------------------------------------
-WALL = 3.0                 # Side, floor, ceiling, and rear wall thickness
-FRONT_WALL = 3.0           # Front panel-mating plate thickness
-TOP_FLAT = 8.0             # Flat top crest depth behind panel top edge
-BASE_DEPTH = 98.0          # Total desk footprint depth (Y: 0..BASE_DEPTH)
-REAR_VERT_H = 34.0         # Height of lower vertical rear port panel
+PANEL_BODY_HOLE_DIA = M3_SHANK_DIA + PANEL_BODY_SCREW_MARGIN         # 4.0 mm
+PANEL_FIT_TEST_HOLE_DIA = M3_SHANK_DIA + PANEL_FIT_TEST_SCREW_MARGIN # 3.6 mm
+PANEL_STUB_HOLE_DIA = PANEL_STUB_DIA + PANEL_STUB_MARGIN             # 4.6 mm
 
-# Derived outer profile vertices in Y-Z plane (Y=0 at panel back-bottom, Z=0 on desk)
+# Outer profile vertices in Y-Z plane (Y=0 at panel back-bottom, Z=0 on desk)
 P0 = (0.0, 0.0)
 P1 = (PANEL_H * sin(TILT_RAD), PANEL_H * cos(TILT_RAD))  # ~(24.85, 92.73)
 P2 = (P1[0] + TOP_FLAT, P1[1])                           # ~(32.85, 92.73)
@@ -73,63 +156,30 @@ SLOPE_TZ = SLOPE_DZ / SLOPE_LEN
 SLOPE_NY = -SLOPE_TZ       # Outward normal Y (>0, back)
 SLOPE_NZ = SLOPE_TX        # Outward normal Z (>0, up)
 
-# ---------------------------------------------------------------------------
-# 3. Seengreat RGB Matrix Adapter Board (E) Rev 2.2 + ESP32-S3-DevKitC-1
-# ---------------------------------------------------------------------------
-PCB_W = 60.0               # Short side along X
-PCB_L = 70.0               # Long side along Y (USB-C / DC-044 edge at +Y)
-PCB_T = 1.6                # PCB thickness
+# Adapter PCB placement (centers 5V PWR USB-C dead-center at X = 0):
+PCB_REAR_GAP = PCB_DC_JACK_OVERHANG + PCB_REAR_CLEARANCE             # 2.5 mm
+PCB_Y_BACK = BASE_DEPTH - WALL - PCB_REAR_GAP                        # 92.5 mm
+PCB_Y_CENTER = PCB_Y_BACK - PCB_L / 2.0                              # 57.5 mm
+PCB_USB_X_REL = PCB_USB_FROM_HEADER_EDGE - PCB_W / 2.0               # -9.5 mm
+ESP_USB_X_REL = ESP_CENTER_FROM_HEADER_EDGE - PCB_W / 2.0            # -5.8 mm
+PCB_X_CENTER = -PCB_USB_X_REL                                        # +9.5 mm
 
-# Rev 2.2 symmetric M2.5 corner hole insets (~3.2 mm from each edge -> 53.6 x 63.6 mm)
-PCB_HOLE_INSET_X = 3.2
-PCB_HOLE_INSET_Y = 3.2
-PCB_STANDOFF_H = 5.0       # Height above inner floor (PCB bottom at Z = WALL + 5.0)
-PCB_STANDOFF_OD = 6.4      # Outer diameter of M2.5 mounting standoff
-PCB_STANDOFF_ID = 2.2      # Pilot bore for self-tapping M2.5 screw (or 3.5 for insert)
+PCB_Z_BOT = WALL + PCB_STANDOFF_H                                    # 8.0 mm
+PCB_Z_TOP = PCB_Z_BOT + PCB_T                                        # 9.6 mm
 
-# PCB placement inside enclosure:
-# - Back PCB edge at Y = 93.5 mm (1.5 mm gap to inner rear wall for DC jack overhang)
-# - Shift PCB_X_CENTER = +9.0 mm so adapter USB-C (at x_rel = -9.0) sits dead-center at X = 0
-PCB_REAR_GAP = 1.5
-PCB_Y_BACK = BASE_DEPTH - WALL - PCB_REAR_GAP            # 93.5 mm
-PCB_Y_CENTER = PCB_Y_BACK - PCB_L / 2.0                  # 58.5 mm
-PCB_X_CENTER = 9.0                                       # Centers 5V PWR USB-C at X = 0
+# Rear USB-C port cutout centers & generous dimensions:
+PWR_USB_X = PCB_X_CENTER + PCB_USB_X_REL                             # 0.0 mm
+PWR_USB_Z = PCB_Z_TOP + PCB_USB_HEIGHT_ABOVE_PCB                     # 11.2 mm
+PWR_USB_CUT_W = USBC_BOOT_W + PWR_USB_MARGIN_X                       # 16.0 mm
+PWR_USB_CUT_H = USBC_BOOT_H + PWR_USB_MARGIN_Z                       # 10.0 mm
 
-PCB_Z_BOT = WALL + PCB_STANDOFF_H                        # 8.0 mm
-PCB_Z_TOP = PCB_Z_BOT + PCB_T                            # 9.6 mm
+ESP_USB_X = PCB_X_CENTER + ESP_USB_X_REL                             # +3.7 mm
+ESP_USB_Z = PCB_Z_TOP + ESP_USB_HEIGHT_ABOVE_PCB                     # 24.1 mm
+ESP_USB_CUT_W = (ESP_DUAL_USB_PITCH + USBC_BOOT_W) + ESP_USB_MARGIN_X  # 32.0 mm
+ESP_USB_CUT_H = USBC_BOOT_H + ESP_USB_MARGIN_Z                       # 10.5 mm
 
-# USB-C Port Cutouts on Rear Vertical Wall (Y = BASE_DEPTH)
-# 1) Adapter Board USB-C (5V Power Input ONLY)
-PWR_USB_X = PCB_X_CENTER - 9.0                           # 0.0 mm (dead center)
-PWR_USB_Z = PCB_Z_TOP + 1.6                              # 11.2 mm
-PWR_USB_CUT_W = 13.5                                     # Clears standard USB-C plug boot
-PWR_USB_CUT_H = 8.0
-
-# 2) ESP32-S3-DevKitC-1 Dual USB-C Ports (UART + Native USB for flashing/serial)
-ESP_USB_X = PCB_X_CENTER - 8.0                           # +1.0 mm (stacked right above PWR)
-ESP_USB_Z = PCB_Z_TOP + 14.2                             # 23.8 mm
-ESP_USB_CUT_W = 28.0                                     # Generous slot for both S3 USB-C ports
-ESP_USB_CUT_H = 8.5
-
-# Rear Port Labels (debossed into outer vertical rear wall)
-LABEL_DEPTH = 0.8
-LABEL_FONT_SIZE = 5.6
-
-# ---------------------------------------------------------------------------
-# 4. Removable Sloped Rear Lid
-# ---------------------------------------------------------------------------
-LID_T = 3.0                # Lid plate thickness
-LID_CLEARANCE = 0.35       # Perimeter clearance around flush recessed lid
-LID_MARGIN_X = 4.0         # Side wall rim outside lid
-LID_MARGIN_TOP = 3.5       # Top rim above lid along slope
-LID_MARGIN_BOT = 3.5       # Bottom rim below lid along slope
-LID_SHELF_U = 4.5          # Left/right lid support ledge width
-LID_SHELF_V = 8.0          # Top/bottom lid support ledge width (houses M3 screws)
-LID_SHELF_DEPTH = 5.0      # Solid backing thickness behind flush lid recess
-LID_SCREW_DIA = 3.4        # M3 clearance hole in lid
-LID_CSK_DIA = 6.4          # M3 countersunk flat-head diameter
-LID_BOSS_ID = 2.7          # M3 self-tapping pilot bore in body (or 4.0 for M3 heat-set)
-LID_SCREW_X = 72.0         # Horizontal screw position (15 mm clear of panel +/-87 mm holes!)
+LID_SCREW_DIA = M3_SHANK_DIA + LID_SCREW_MARGIN                      # 3.6 mm
+LID_CSK_DIA = M3_CSK_HEAD_DIA + LID_CSK_MARGIN                       # 6.4 mm
 
 
 # ---------------------------------------------------------------------------
@@ -282,19 +332,23 @@ def build_enclosure_body():
             Polygon(*_chamfered_window_pts(+58.0, 26.0, 70.0, 36.0, 12.0), align=None)
         extrude(amount=-(FRONT_WALL + 4.0), mode=Mode.SUBTRACT)
 
-        # 7. Front Panel Mounting Holes (6 rear brass inserts, slotted +/-1.5 mm in X)
+        # 7. Front Panel Mounting Holes (6 rear brass inserts, slotted +/-2.0 mm in X, +/-0.5 mm in Y)
+        #    plus 2 generous clearance through-holes for the short-side alignment stubs
         with BuildSketch(front_pl):
             for u, v in PANEL_HOLES:
                 with Locations((u, v)):
                     SlotOverall(
-                        width=PANEL_SCREW_DIA + PANEL_SLOT_EXTRA,
-                        height=PANEL_SCREW_DIA,
+                        width=PANEL_BODY_HOLE_DIA + PANEL_SLOT_EXTRA_X,
+                        height=PANEL_BODY_HOLE_DIA,
                     )
+            for u, v in PANEL_STUBS:
+                with Locations((u, v)):
+                    Circle(radius=PANEL_STUB_HOLE_DIA / 2.0)
         extrude(amount=-(FRONT_WALL + 4.0), mode=Mode.SUBTRACT)
 
         # 8. Internal Floor Standoffs for Seengreat Adapter Board (E) Rev 2.2 (4x M2.5)
-        hx = PCB_W / 2.0 - PCB_HOLE_INSET_X
-        hy = PCB_L / 2.0 - PCB_HOLE_INSET_Y
+        hx = PCB_HOLE_PITCH_X / 2.0
+        hy = PCB_HOLE_PITCH_Y / 2.0
         pcb_holes = [
             (PCB_X_CENTER - hx, PCB_Y_CENTER - hy),
             (PCB_X_CENTER + hx, PCB_Y_CENTER - hy),
@@ -437,7 +491,10 @@ def build_fit_test_plate():
             )
             for u, v in PANEL_HOLES:
                 with Locations((u, v - PANEL_H / 2.0)):
-                    Circle(radius=PANEL_SCREW_DIA / 2.0, mode=Mode.SUBTRACT)
+                    Circle(radius=PANEL_FIT_TEST_HOLE_DIA / 2.0, mode=Mode.SUBTRACT)
+            for u, v in PANEL_STUBS:
+                with Locations((u, v - PANEL_H / 2.0)):
+                    Circle(radius=PANEL_STUB_HOLE_DIA / 2.0, mode=Mode.SUBTRACT)
         extrude(amount=plate_t)
     return tpl.part
 
@@ -456,10 +513,10 @@ def build_reference_hardware():
         with Locations((PCB_X_CENTER, PCB_Y_CENTER, PCB_Z_BOT + PCB_T / 2.0)):
             Box(PCB_W, PCB_L, PCB_T)
         # Adapter USB-C (5V PWR)
-        with Locations((PWR_USB_X, PCB_Y_BACK - 2.2, PWR_USB_Z)):
+        with Locations((PWR_USB_X, PCB_Y_BACK - 1.7, PWR_USB_Z)):
             Box(9.0, 7.0, 3.3)
         # DC-044 barrel jack (covered inside)
-        with Locations((PCB_X_CENTER + 16.2, PCB_Y_BACK - 4.5, PCB_Z_TOP + 5.0)):
+        with Locations((PCB_X_CENTER + 16.2, PCB_Y_BACK + PCB_DC_JACK_OVERHANG - 5.9, PCB_Z_TOP + 5.0)):
             Box(10.3, 11.8, 10.0)
         # HUB75 header
         with Locations((PCB_X_CENTER + 23.0, PCB_Y_CENTER - 4.0, PCB_Z_TOP + 4.5)):
@@ -469,12 +526,12 @@ def build_reference_hardware():
             Box(8.5, 16.0, 10.0)
         with Locations((PCB_X_CENTER + 25.0, PCB_Y_CENTER - 23.0, PCB_Z_TOP + 5.0)):
             Box(8.5, 16.0, 10.0)
-        # ESP32-S3-DevKitC-1 (63 x 28 mm, mounted on ~11 mm headers)
-        esp_z_pcb = PCB_Z_TOP + 11.8
+        # ESP32-S3-DevKitC-1 (63 x 28 mm, mounted on headers)
+        esp_z_pcb = ESP_USB_Z - 2.4
         with Locations((ESP_USB_X, PCB_Y_BACK - 31.5, esp_z_pcb)):
             Box(28.0, 63.0, 1.6)
         # Dual USB-C ports on ESP32-S3
-        for dx in (-6.5, +6.5):
+        for dx in (-ESP_DUAL_USB_PITCH / 2.0, +ESP_DUAL_USB_PITCH / 2.0):
             with Locations((ESP_USB_X + dx, PCB_Y_BACK - 2.5, ESP_USB_Z)):
                 Box(9.0, 7.0, 3.3)
 
