@@ -25,7 +25,7 @@ Parametric 15° angled triangular desk enclosure for a **Seengreat RGB Matrix P3
 ## Enclosure Features
 
 - **Flush rear mount (no front bezel)**: Mates cleanly to the `192 × 96 mm` back of the LED panel at a **15° backward tilt** for desk viewing, with 3 support-free connector clearance windows (HUB75 IN, VH4 power, HUB75 OUT).
-- **Slotted panel mounting holes**: All 6 rear brass-insert positions are slotted (`±1.5 mm` horizontally) to absorb minor batch-to-batch variations, and a quick 2 mm **`fit_test_plate.stl`** is included so you can verify exact alignment when your panel arrives.
+- **Slotted panel mounting holes & alignment stub clearances**: All 6 rear brass-insert positions are slotted (`±2.0 mm` horizontally, `±0.5 mm` vertically) and paired with 2 `Ø4.6 mm` clearance holes for the panel's `2.4 mm` short-side alignment stubs, plus a quick 2 mm **`fit_test_plate.stl`** to verify exact alignment.
 - **Exposed, labeled USB-C ports**: Both the adapter board's **5V power USB-C** (`5V PWR`) and the ESP32-S3's **flashing/serial USB-C** (`ESP FLASH`) exit horizontally out the rear with debossed labels and pointer triangles.
 - **2-piece, 100% support-free FDM printing**:
   - `enclosure_body.stl` prints upright on its flat desk base (`Z = 0`).
@@ -53,8 +53,8 @@ All exported files live in [`exports/`](./exports/):
 
 ## Fasteners & Assembly
 
-- **LED panel → enclosure**: 6× `M3×6–8 mm` pan/socket screws driven from inside the open back straight into the panel's 6 built-in rear brass inserts *(keep length ≤ 8 mm so screws don't bottom out against the LED PCB behind the 3 mm wall; if your panel batch uses M4, set `PANEL_SCREW_DIA = 4.4` in `enclosure.py`)*
-- **Adapter Board (E) → standoffs**: 4× `M2.5×6 mm` screws (self-tapping into `Ø2.2 mm` pilot bores, or set `PCB_STANDOFF_ID = 3.5` for M2.5 heat-set inserts)
+- **LED panel → enclosure**: 6× `M3×6–8 mm` pan/socket screws driven from inside the open back straight into the panel's 6 built-in rear brass inserts *(keep length ≤ 8 mm so screws don't bottom out against the LED PCB behind the 3 mm wall; raw hardware dimensions and margins are grouped at the top of `enclosure.py`)*
+- **Adapter Board (E) → standoffs**: 4× `M2.5×6 mm` screws (self-tapping into `Ø2.2 mm` pilot bores at `62 × 53 mm` pitch, or set `PCB_STANDOFF_ID = 3.5` for M2.5 heat-set inserts)
 - **Rear lid → enclosure**: 4× `M3×8 mm` countersunk (flat-head) screws (self-tapping into `Ø2.7 mm` pilot bores, or set `LID_BOSS_ID = 4.0` for M3 heat-set inserts)
 
 ## Regenerating CAD / STLs with AgentCAD
