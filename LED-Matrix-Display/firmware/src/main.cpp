@@ -42,8 +42,15 @@ static bool needsRedraw = true;
 static bool lastStaleState = false;
 static bool otaInProgress = false;
 
+static uint32_t bootStartMs = 0;
+static uint32_t lastStatusAnimMs = 0;
+static uint8_t statusDotCount = 0;
+static int8_t lastStatusPhase = -1;
+
 static uint32_t lastWifiAttemptMs = 0;
 static uint32_t lastMqttAttemptMs = 0;
+static constexpr uint32_t BOOT_SPLASH_MS = 2000UL;
+static constexpr uint32_t STATUS_ANIM_INTERVAL_MS = 400UL;
 static constexpr uint32_t WIFI_RETRY_INTERVAL_MS = 5000UL;
 static constexpr uint32_t MQTT_RETRY_INTERVAL_MS = 3000UL;
 
@@ -118,22 +125,86 @@ static void drawRow(int16_t y, const uint8_t icon[7], const char *label,
   drawRightAlignedText(y, value, valueColor);
 }
 
-static void showStatusScreen(const char *line1, const char *line2, uint16_t accent) {
+static void showStatusScreen(const char *line1, const char *line2, uint16_t line1Color,
+                             uint16_t line2Color = 0, bool showSunIcon = false) {
   if (!dmaDisplay) return;
   dmaDisplay->clearScreen();
   dmaDisplay->setTextWrap(false);
   dmaDisplay->setTextSize(1);
 
-  dmaDisplay->setTextColor(accent);
-  dmaDisplay->setCursor(2, 6);
+  int16_t line1X = 2;
+  if (showSunIcon) {
+    drawIcon7x7(2, 6, ICON_SUN, line1Color);
+    line1X = 12;
+  }
+  dmaDisplay->setTextColor(line1Color);
+  dmaDisplay->setCursor(line1X, 6);
   dmaDisplay->print(line1);
 
   if (line2 && line2[0] != '\0') {
-    dmaDisplay->setTextColor(dmaDisplay->color565(180, 180, 180));
+    const uint16_t c2 = (line2Color != 0) ? line2Color : dmaDisplay->color565(180, 180, 180);
+    dmaDisplay->setTextColor(c2);
     dmaDisplay->setCursor(2, 18);
     dmaDisplay->print(line2);
   }
   dmaDisplay->flipDMABuffer();
+}
+
+static void updateStatusScreen(bool forceRedraw = false) {
+  if (!dmaDisplay) return;
+
+  const uint32_t now = millis();
+  int8_t phase = 0;
+  if ((now - bootStartMs) < BOOT_SPLASH_MS) {
+    phase = 0;  // Booting...
+  } else if (WiFi.status() != WL_CONNECTED) {
+    phase = 1;  // WiFi...
+  } else if (!mqtt.connected()) {
+    phase = 2;  // MQTT...
+  } else {
+    phase = 3;  // MQTT OK (waiting for first payload)
+  }
+
+  const bool phaseChanged = (phase != lastStatusPhase);
+  const bool animTick = (phase < 3) && ((now - lastStatusAnimMs) >= STATUS_ANIM_INTERVAL_MS);
+
+  if (!forceRedraw && !phaseChanged && !animTick) {
+    return;
+  }
+
+  if (phaseChanged) {
+    lastStatusPhase = phase;
+    statusDotCount = 0;
+    lastStatusAnimMs = now;
+  } else if (animTick) {
+    statusDotCount = (uint8_t)((statusDotCount + 1) % 4);
+    lastStatusAnimMs = now;
+  }
+
+  static const char *const DOTS[4] = {"", ".", "..", "..."};
+  char line2[16];
+  uint16_t line2Color = dmaDisplay->color565(180, 180, 180);
+
+  switch (phase) {
+    case 0:
+      snprintf(line2, sizeof(line2), "Booting%s", DOTS[statusDotCount]);
+      line2Color = dmaDisplay->color565(180, 180, 180);
+      break;
+    case 1:
+      snprintf(line2, sizeof(line2), "WiFi%s", DOTS[statusDotCount]);
+      line2Color = dmaDisplay->color565(255, 180, 0);
+      break;
+    case 2:
+      snprintf(line2, sizeof(line2), "MQTT%s", DOTS[statusDotCount]);
+      line2Color = dmaDisplay->color565(255, 95, 60);
+      break;
+    default:
+      snprintf(line2, sizeof(line2), "MQTT OK");
+      line2Color = dmaDisplay->color565(0, 220, 80);
+      break;
+  }
+
+  showStatusScreen("Solar", line2, dmaDisplay->color565(255, 200, 0), line2Color, true);
 }
 
 static void renderDashboard() {
@@ -337,13 +408,14 @@ static void maintainWifi() {
   const uint32_t now = millis();
   if (lastWifiAttemptMs == 0 || (now - lastWifiAttemptMs) >= WIFI_RETRY_INTERVAL_MS) {
     lastWifiAttemptMs = now;
+    if (WIFI_SSID[0] == '\0') {
+      Serial.println("WiFi SSID is empty — configure include/user_config.h");
+      return;
+    }
     Serial.printf("Connecting to WiFi '%s'...\n", WIFI_SSID);
     WiFi.mode(WIFI_STA);
     WiFi.setHostname(OTA_HOSTNAME);
     WiFi.begin(WIFI_SSID, WIFI_PWD);
-    if (!solarData.hasData) {
-      showStatusScreen("WiFi...", WIFI_SSID, dmaDisplay->color565(255, 180, 0));
-    }
   }
 }
 
@@ -354,7 +426,8 @@ static void maintainMqtt() {
   const uint32_t now = millis();
   if (lastMqttAttemptMs == 0 || (now - lastMqttAttemptMs) >= MQTT_RETRY_INTERVAL_MS) {
     lastMqttAttemptMs = now;
-    Serial.printf("Connecting to MQTT %s:%u...\n", MQTT_SERVER, MQTT_PORT);
+    Serial.printf("Connecting to MQTT %s:%u (IP %s)...\n",
+                  MQTT_SERVER, MQTT_PORT, WiFi.localIP().toString().c_str());
 
     bool ok = false;
     if (MQTT_USER[0] != '\0') {
@@ -366,16 +439,8 @@ static void maintainMqtt() {
     if (ok) {
       Serial.printf("MQTT connected, subscribing to '%s'\n", MQTT_TOPIC);
       mqtt.subscribe(MQTT_TOPIC);
-      if (!solarData.hasData) {
-        String ipStr = WiFi.localIP().toString();
-        showStatusScreen("MQTT OK", ipStr.c_str(), dmaDisplay->color565(0, 220, 80));
-      }
     } else {
       Serial.printf("MQTT connect failed (rc=%d)\n", mqtt.state());
-      if (!solarData.hasData) {
-        String ipStr = WiFi.localIP().toString();
-        showStatusScreen("MQTT...", ipStr.c_str(), dmaDisplay->color565(255, 90, 50));
-      }
     }
   }
 }
@@ -389,7 +454,8 @@ void setup() {
   Serial.println("LED Matrix Solar Display booting...");
 
   setupDisplay();
-  showStatusScreen("Solar", "Booting...", dmaDisplay->color565(255, 200, 0));
+  bootStartMs = millis();
+  updateStatusScreen(true);
 
   mqtt.setServer(MQTT_SERVER, MQTT_PORT);
   mqtt.setBufferSize(1024);
@@ -409,15 +475,19 @@ void loop() {
   maintainMqtt();
   mqtt.loop();
 
-  if (solarData.hasData) {
-    const bool isStale = (millis() - solarData.lastUpdateMs) > STALE_TIMEOUT_MS;
-    if (isStale != lastStaleState) {
-      lastStaleState = isStale;
-      needsRedraw = true;
-    }
-    if (needsRedraw) {
-      needsRedraw = false;
-      renderDashboard();
-    }
+  const bool inBootSplash = (millis() - bootStartMs) < BOOT_SPLASH_MS;
+  if (inBootSplash || !solarData.hasData) {
+    updateStatusScreen();
+    return;
+  }
+
+  const bool isStale = (millis() - solarData.lastUpdateMs) > STALE_TIMEOUT_MS;
+  if (isStale != lastStaleState) {
+    lastStaleState = isStale;
+    needsRedraw = true;
+  }
+  if (needsRedraw) {
+    needsRedraw = false;
+    renderDashboard();
   }
 }
