@@ -1,5 +1,6 @@
 # Local secrets & user configuration
-include/user_config.h
+include/user_config*.h
+!include/user_config.template.h
 
 # PlatformIO build & IDE cache
 .pio/
