@@ -20,8 +20,8 @@ A subtle amber dot appears in the top-right pixel if no MQTT update has arrived 
 ## Hardware
 
 - **Controller**: 44-pin `ESP32-S3-DevKitC-1` (dual USB-C)
-- **Adapter Board**: Seengreat `RGB Matrix Adapter Board (E)` Rev 2.2 *(V1.x pinout also supported via `#define ADAPTER_BOARD_V1` in `user_config.h`)*
-- **LED Matrix**: Seengreat `RGB Matrix P3.0 64×32` (`192 × 96 mm`, HUB75, 1/16 scan)
+- **Adapter Board**: Seengreat `RGB Matrix Adapter Board (E)` Rev 2.2
+- **LED Matrix**: Seengreat `RGB Matrix P3.0 64×32` (`192 × 96 mm`, HUB75, `FM6124`/`FM6126A`, 1/16 scan)
 
 ### Pin Mapping (Seengreat Adapter Board (E) Rev 2.2 → ESP32-S3-DevKitC-1)
 
@@ -54,7 +54,7 @@ Publish a JSON object (all power values in **Watts**) to the configured `MQTT_TO
 | `PvPower` | number (W) | Yes | Live solar / PV generation |
 | `HousePower` | number (W) | Yes | Live house consumption |
 | `ServerPower` | number (W) | Yes | Live separate server / homelab consumption |
-| `GridPower` | number (W) | Optional | Positive (`+`) = importing from grid (red), negative (`-`) = exporting to grid (green). If omitted, calculated as `HousePower - PvPower` *(or `(HousePower + ServerPower) - PvPower` when `GRID_FALLBACK_ADD_SERVER = true`)* |
+| `GridPower` | number (W) | Yes | Positive (`+`) = importing from grid (red), negative (`-`) = exporting to grid (green) |
 | `Brightness` | integer (`0–255`) | Optional | Adjusts matrix brightness live (`0` turns display off at night while keeping Wi-Fi/MQTT/OTA active) |
 
 Quick test with `mosquitto_pub`:
@@ -67,8 +67,8 @@ mosquitto_pub -h 192.168.1.10 -t smarthome/solar/display \
 ## Setup & Flashing (PlatformIO)
 
 1. Install **VS Code** with the **PlatformIO IDE** extension (or the `pio` CLI).
-2. Copy `include/user_config.template.h` to `include/user_config.h` (gitignored) and fill in your Wi-Fi, MQTT broker, and OTA credentials.
+2. Copy `include/user_config.template.h` to `include/user_config.h` (gitignored, required to compile) and fill in your Wi-Fi, MQTT broker, and OTA credentials.
    - You can also customize the 2-letter row labels (`LABEL_PV`, `LABEL_HOUSE`, `LABEL_SERVER`, `LABEL_GRID`, e.g. `PV`/`HS`/`SV`/`NZ` for German) in `include/user_config.h`.
 3. Connect the ESP32-S3's **`ESP FLASH`** USB-C port to your computer, open `LED-Matrix-Display/firmware` in PlatformIO, and run **Upload** (`pio run -t upload`).
    - All library dependencies (`ESP32-HUB75-MatrixPanel-I2S-DMA`, `Adafruit GFX`, `ArduinoJson`, `PubSubClient`) are pinned in [`platformio.ini`](./platformio.ini) and downloaded automatically.
-4. For subsequent wireless updates, uncomment `[env:esp32-s3-ota]` in [`platformio.ini`](./platformio.ini) with the IP address shown on boot and run `pio run -e esp32-s3-ota -t upload`. *(HUB75 DMA output is automatically paused during OTA flash writes.)*
+4. For subsequent wireless updates, uncomment `[env:esp32-s3-ota]` in [`platformio.ini`](./platformio.ini) with the IP address logged over Serial (`pio device monitor`) and run `pio run -e esp32-s3-ota -t upload`. *(HUB75 DMA output is automatically paused during OTA flash writes.)*
