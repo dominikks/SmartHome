@@ -8,14 +8,25 @@
 #include <stdio.h>
 #include <string.h>
 
-#if __has_include("user_config.h")
-#include "user_config.h"
-#else
-#warning "include/user_config.h not found — using include/user_config.template.h defaults"
-#include "user_config.template.h"
+#if !__has_include("user_config.h")
+#error "Missing include/user_config.h — copy include/user_config.template.h to include/user_config.h"
 #endif
+#include "user_config.h"
+
+static_assert(WIFI_SSID[0] != '\0', "Set WIFI_SSID in include/user_config.h");
 
 #include "icons.h"
+
+// ---------------------------------------------------------------------------
+// Hardware: Seengreat RGB Matrix P3.0 64x32 + Adapter Board (E) Rev 2.2
+// ---------------------------------------------------------------------------
+static constexpr uint16_t PANEL_RES_X = 64;
+static constexpr uint16_t PANEL_RES_Y = 32;
+static constexpr HUB75_I2S_CFG::i2s_pins HUB75_PINS = {
+    18, 8, 17, 16, 1, 15,  // R1, G1, B1, R2, G2, B2
+    7, 48, 6, 47, 2,       // A, B, C, D, E
+    21, 4, 5,              // LAT, OE, CLK
+};
 
 // ---------------------------------------------------------------------------
 // Data Model
@@ -126,8 +137,7 @@ static void drawRow(int16_t y, const uint8_t icon[7], const char *label,
 }
 
 static void showStatusScreen(const char *line1, const char *line2, uint16_t line1Color,
-                             uint16_t line2Color = 0, bool showSunIcon = false) {
-  if (!dmaDisplay) return;
+                             uint16_t line2Color, bool showSunIcon) {
   dmaDisplay->clearScreen();
   dmaDisplay->setTextWrap(false);
   dmaDisplay->setTextSize(1);
@@ -141,18 +151,13 @@ static void showStatusScreen(const char *line1, const char *line2, uint16_t line
   dmaDisplay->setCursor(line1X, 6);
   dmaDisplay->print(line1);
 
-  if (line2 && line2[0] != '\0') {
-    const uint16_t c2 = (line2Color != 0) ? line2Color : dmaDisplay->color565(180, 180, 180);
-    dmaDisplay->setTextColor(c2);
-    dmaDisplay->setCursor(2, 18);
-    dmaDisplay->print(line2);
-  }
+  dmaDisplay->setTextColor(line2Color);
+  dmaDisplay->setCursor(2, 18);
+  dmaDisplay->print(line2);
   dmaDisplay->flipDMABuffer();
 }
 
 static void updateStatusScreen(bool forceRedraw = false) {
-  if (!dmaDisplay) return;
-
   const uint32_t now = millis();
   int8_t phase = 0;
   if ((now - bootStartMs) < BOOT_SPLASH_MS) {
@@ -208,8 +213,6 @@ static void updateStatusScreen(bool forceRedraw = false) {
 }
 
 static void renderDashboard() {
-  if (!dmaDisplay) return;
-
   if (currentBrightness == 0) {
     dmaDisplay->clearScreen();
     dmaDisplay->flipDMABuffer();
@@ -286,20 +289,16 @@ static void renderDashboard() {
 // Hardware Init: HUB75 LED Matrix
 // ---------------------------------------------------------------------------
 static void setupDisplay() {
-  HUB75_I2S_CFG::i2s_pins pins = {
-      PIN_R1, PIN_G1, PIN_B1, PIN_R2, PIN_G2, PIN_B2,
-      PIN_A,  PIN_B,  PIN_C,  PIN_D,  PIN_E,
-      PIN_LAT, PIN_OE, PIN_CLK,
-  };
-
-  HUB75_I2S_CFG mxconfig(PANEL_RES_X, PANEL_RES_Y, PANEL_CHAIN, pins, PANEL_DRIVER);
+  HUB75_I2S_CFG mxconfig(PANEL_RES_X, PANEL_RES_Y, 1, HUB75_PINS, HUB75_I2S_CFG::FM6126A);
   mxconfig.double_buff = true;
   mxconfig.i2sspeed = HUB75_I2S_CFG::HZ_10M;
 
   dmaDisplay = new MatrixPanel_I2S_DMA(mxconfig);
   if (!dmaDisplay->begin()) {
     Serial.println("ERROR: Failed to initialize HUB75 DMA display");
-    return;
+    while (true) {
+      delay(1000);
+    }
   }
 
   dmaDisplay->setBrightness8(currentBrightness);
@@ -334,24 +333,15 @@ static void onMqttMessage(char *topic, byte *payload, unsigned int length) {
     solarData.serverPowerW = doc["ServerPower"].as<float>();
     gotPowerField = true;
   }
-
   if (doc["GridPower"].is<float>()) {
     solarData.gridPowerW = doc["GridPower"].as<float>();
     gotPowerField = true;
-  } else if (gotPowerField) {
-    const float totalLoad =
-        solarData.housePowerW + (GRID_FALLBACK_ADD_SERVER ? solarData.serverPowerW : 0.0f);
-    solarData.gridPowerW = totalLoad - solarData.pvPowerW;
   }
 
   if (doc["Brightness"].is<int>()) {
-    int b = doc["Brightness"].as<int>();
-    if (b < 0) b = 0;
-    if (b > 255) b = 255;
+    const int b = constrain(doc["Brightness"].as<int>(), 0, 255);
     currentBrightness = (uint8_t)b;
-    if (dmaDisplay) {
-      dmaDisplay->setBrightness8(currentBrightness);
-    }
+    dmaDisplay->setBrightness8(currentBrightness);
     needsRedraw = true;
   }
 
@@ -376,12 +366,11 @@ static void setupOta() {
       .onStart([]() {
         otaInProgress = true;
         Serial.println("OTA update starting...");
-        if (dmaDisplay) {
-          showStatusScreen("OTA...", "Updating", dmaDisplay->color565(0, 180, 255));
-          delay(100);
-          // Pause HUB75 DMA during flash writes to avoid watchdog/glitch issues on ESP32-S3
-          dmaDisplay->stopDMAoutput();
-        }
+        showStatusScreen("OTA...", "Updating", dmaDisplay->color565(0, 180, 255),
+                         dmaDisplay->color565(180, 180, 180), false);
+        delay(100);
+        // Pause HUB75 DMA during flash writes to avoid watchdog/glitch issues on ESP32-S3
+        dmaDisplay->stopDMAoutput();
       })
       .onEnd([]() {
         Serial.println("\nOTA update complete");
@@ -393,7 +382,6 @@ static void setupOta() {
       })
       .onError([](ota_error_t error) {
         Serial.printf("OTA error [%u], restarting to restore display...\n", error);
-        otaInProgress = false;
         delay(200);
         ESP.restart();
       });
@@ -408,10 +396,6 @@ static void maintainWifi() {
   const uint32_t now = millis();
   if (lastWifiAttemptMs == 0 || (now - lastWifiAttemptMs) >= WIFI_RETRY_INTERVAL_MS) {
     lastWifiAttemptMs = now;
-    if (WIFI_SSID[0] == '\0') {
-      Serial.println("WiFi SSID is empty — configure include/user_config.h");
-      return;
-    }
     Serial.printf("Connecting to WiFi '%s'...\n", WIFI_SSID);
     WiFi.mode(WIFI_STA);
     WiFi.setHostname(OTA_HOSTNAME);
